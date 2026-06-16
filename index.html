@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SHEEP HERDER // Tactical Leap Campaign</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            background-color: #0d131a;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 10px;
+            overflow: hidden;
+        }
+        #arcadeCabinet {
+            display: flex;
+            flex-direction: column;
+            background-color: #1a2332;
+            padding: 15px;
+            border-radius: 16px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.5), 0 0 20px rgba(56, 189, 248, 0.15);
+            border: 2px solid #334155;
+            align-items: center;
+            width: 100%;
+            max-width: 460px;
+            position: relative;
+        }
+        
+        #pastureGrid {
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            background-color: #1e3a1e;
+            border: 4px solid #0f1c0f;
+            border-radius: 8px;
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            gap: 2px;
+            padding: 4px;
+            position: relative;
+            background-image: radial-gradient(rgba(255,255,255,0.03) 1px, transparent 0);
+            background-size: 20px 20px;
+            transition: background-color 0.5s ease;
+        }
+        
+        #pastureGrid.night-mode {
+            background-color: #0b1a0f !important;
+        }
+        
+        .slot {
+            background-color: rgba(0,0,0,0.1);
+            border-radius: 4px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            cursor: pointer;
+        }
+
+        .barn-zone {
+            border: 2px dashed #fff;
+            font-weight: bold;
+            font-size: 10px;
+            color: #fff;
+            text-shadow: 0 1px 3px #000;
+            cursor: pointer;
+        }
+        .barn-red    { background-color: rgba(220, 38, 38, 0.45) !important; }
+        .barn-blue   { background-color: rgba(37, 99, 235, 0.45) !important; }
+        .barn-green  { background-color: rgba(22, 163, 74, 0.45) !important; }
+        .barn-yellow { background-color: rgba(202, 138, 4, 0.45) !important; }
+
+        .sheep-token {
+            width: 82%;
+            height: 82%;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 16px;
+            pointer-events: none; 
+            z-index: 15;
+            border: 2px solid #fff;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            transition: transform 0.12s ease, border-color 0.12s ease;
+        }
+        .sheep-red    { background: radial-gradient(circle, #f87171, #dc2626); }
+        .sheep-blue   { background: radial-gradient(circle, #60a5fa, #2563eb); }
+        .sheep-green  { background: radial-gradient(circle, #4ade80, #16a34a); }
+        .sheep-yellow { background: radial-gradient(circle, #fde047, #ca8a04); }
+        
+        .slot.active-selected-cell {
+            border: 2px solid #66fcf1;
+            box-shadow: inset 0 0 10px rgba(102, 252, 241, 0.5);
+            background-color: rgba(102, 252, 241, 0.1);
+        }
+        .slot.active-selected-cell .sheep-token {
+            transform: scale(1.1);
+            border-color: #66fcf1;
+        }
+
+        .wolf-unit {
+            font-size: 24px;
+            position: absolute;
+            z-index: 20;
+            animation: growlPulse 0.5s linear infinite alternate;
+        }
+        @keyframes growlPulse {
+            from { transform: scale(1); filter: drop-shadow(0 0 4px #ef4444); }
+            to { transform: scale(1.15); filter: drop-shadow(0 0 10px #ef4444); }
+        }
+
+        #hudDisplay {
+            width: 100%;
+            background-color: #0b131a;
+            border: 1px solid #1e293b;
+            border-radius: 8px;
+            margin-top: 12px;
+            padding: 10px;
+            color: #38bdf8;
+            font-family: monospace;
+            font-size: 11px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            font-weight: bold;
+            text-align: center;
+        }
+        .hud-val { color: #f8fafc; font-size: 14px; display: block; margin-top: 2px; }
+
+        #combatAlertTicker {
+            width: 100%;
+            background-color: #0c0e14;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            margin-top: 8px;
+            padding: 6px;
+            font-family: monospace;
+            font-size: 11px;
+            text-align: center;
+            color: #38bdf8;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        #actionDeck {
+            display: flex;
+            width: 100%;
+            gap: 10px;
+            margin-top: 12px;
+        }
+        .action-btn {
+            flex: 1;
+            background-color: #1e293b;
+            border: 1px solid #334155;
+            color: #f8fafc;
+            padding: 12px;
+            font-size: 11px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            text-transform: uppercase;
+            font-family: monospace;
+            text-align: center;
+        }
+        .action-btn:active { background-color: #334155; }
+
+        #menuOverlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(13, 19, 26, 0.98);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+        }
+        button {
+            padding: 12px 30px;
+            font-size: 14px;
+            font-weight: bold;
+            border-radius: 4px;
+            border: 1px solid #38bdf8;
+            background-color: #1e293b;
+            color: white;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 20px;
+            width: 80%;
+        }
+        button:hover { background-color: #38bdf8; color: #0f172a; }
+    </style>
+</head>
+<body>
+
+    <div id="arcadeCabinet">
+        <div id="pastureGrid">
+            <div id="menuOverlay">
+                <h1 style="color: #38bdf8; font-size: 26px; margin-bottom: 5px; letter-spacing: 1px;">SHEEP HERDER // LEAP</h1>
+                <p style="font-size: 11px; color: #64748b; text-transform: uppercase; margin-bottom: 12px;">Precision Range Rig</p>
+                <p style="font-size: 11px; color: #cbd5e1; max-width: 340px; line-height: 1.5; text-align: left; margin-bottom: 10px;">
+                    • <strong>MOVEMENT FIXED:</strong> Tap 1 cell away to slide 1 tile. Tap 2 cells away to vault exactly 2 tiles[cite: 2]!<br>
+                    • <strong>GRID MATRIX:</strong> Uncapped flock sizes on a sprawling 8x8 operational deck.<br>
+                    • <strong>TIMINGS:</strong> Daylight floor locked at a minimum of 1 minute.
+                </p>
+                <button id="startBtn">ENGAGE FIELD ENGINE</button>
+            </div>
+        </div>
+
+        <div id="hudDisplay">
+            <div>SCORE CORES<span id="scoreTxt" class="hud-val">0</span></div>
+            <div>DAYLIGHT REMAINING<span id="timerTxt" class="hud-val">60s</span></div>
+            <div>DOG REFILLS LEFTP<span id="dogUsesTxt" class="hud-val">3 / 3</span></div>
+        </div>
+
+        <div id="combatAlertTicker">pasture operational status green</div>
+
+        <div id="actionDeck">
+            <button class="action-btn" id="dogWhistleBtn">🔊 CALL SHEEPDOG (-20 PTS)</button>
+            <button class="action-btn" id="resetBtn">RESET FIELD</button>
+        </div>
+    </div>
+
+    <script>
+        const gridDOM = document.getElementById('pastureGrid');
+        const scoreTxt = document.getElementById('scoreTxt');
+        const timerTxt = document.getElementById('timerTxt');
+        const dogUsesTxt = document.getElementById('dogUsesTxt');
+        const dogWhistleBtn = document.getElementById('dogWhistleBtn');
+        const combatTicker = document.getElementById('combatAlertTicker');
+        const menuOverlay = document.getElementById('menuOverlay');
+
+        const DIM = 8; 
+        const colorKeysList = ['red', 'blue', 'green', 'yellow'];
+
+        let pastureMatrix = []; 
+        let selectedSheep = null; 
+
+        let currentScore = 0;
+        let activeLevel = 1;
+        let gameState = 'SETUP';
+
+        let daylightSecondsLeft = 60;
+        let mainDaylightClockIntervalTicker = null;
+
+        let isWolfAttackActive = false;
+        let wolfStrikeTimerIntervalTicker = null;
+        let dogWolfRepelSecondsLeft = 0;
+        let dogWolfAttackUsesRemaining = 3;
+
+        let isStandardDogRunning = false;
+        let standardDogTimerIntervalTicker = null;
+        let standardDogAutomationTicker = null;
+
+        const barnAnchorsMap = {
+            '0,0': 'red', '0,7': 'blue', '7,0': 'green', '7,7': 'yellow'
+        };
+
+        function buildPastureEmptySlotsDOM() {
+            gridDOM.innerHTML = '';
+            for (let r = 0; r < DIM; r++) {
+                for (let c = 0; c < DIM; c++) {
+                    const slot = document.createElement('div');
+                    slot.className = 'slot';
+                    slot.id = `cell-${r}-${c}`;
+                    
+                    let key = `${r},${c}`;
+                    if (barnAnchorsMap[key]) {
+                        slot.classList.add('barn-zone', `barn-${barnAnchorsMap[key]}`);
+                        slot.innerText = barnAnchorsMap[key].toUpperCase();
+                    }
+                    
+                    slot.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        handleCellInteractionRoute(r, c);
+                    });
+
+                    gridDOM.appendChild(slot);
+                }
+            }
+        }
+
+        function clearPastureDisplaySlotsDOM() {
+            for (let r = 0; r < DIM; r++) {
+                for (let c = 0; c < DIM; c++) {
+                    const slot = document.getElementById(`cell-${r}-${c}`);
+                    if (slot) {
+                        slot.classList.remove('active-selected-cell');
+                        if (!barnAnchorsMap[`${r},${c}`]) {
+                            slot.innerHTML = '';
+                        } else {
+                            let oldToken = slot.querySelector('.sheep-token');
+                            if (oldToken) oldToken.remove();
+                        }
+                    }
+                }
+            }
+        }
+
+        function drawPastureStateMatrixToDOM() {
+            clearPastureDisplaySlotsDOM();
+
+            for (let r = 0; r < DIM; r++) {
+                for (let c = 0; c < DIM; c++) {
+                    let cellData = pastureMatrix[r][c];
+                    const slotNode = document.getElementById(`cell-${r}-${c}`);
+                    if (!slotNode) continue;
+
+                    if (cellData > 0) {
+                        const token = document.createElement('div');
+                        token.className = `sheep-token sheep-${cellSlotColorId(cellData)}`;
+                        token.innerText = '🐑';
+                        slotNode.appendChild(token);
+                    }
+
+                    if (selectedSheep && selectedSheep.r === r && selectedSheep.c === c) {
+                        slotNode.classList.add('active-selected-cell');
+                    }
+                }
+            }
+        }
+
+        function cellSlotColorId(val) { return colorKeysList[val - 1]; }
+
+        function triggerTickerAlert(msg, borderHex, textHex) {
+            combatTicker.innerText = msg;
+            combatTicker.style.borderColor = borderHex;
+            combatTicker.style.color = textHex;
+        }
+
+        function handleCellInteractionRoute(r, c) {
+            if (gameState !== 'PLAYING') return;
+
+            let clickedCellValue = pastureMatrix[r][c];
+
+            // If a sheep resides on the clicked cell, change choice select references
+            if (clickedCellValue > 0) {
+                if (selectedSheep && selectedSheep.r === r && selectedSheep.c === c) {
+                    selectedSheep = null; 
+                } else {
+                    selectedSheep = { r: r, c: c }; 
+                }
+                drawPastureStateMatrixToDOM();
+                return;
+            }
+
+            // If a sheep was already selected, execute jump logic targeting empty tiles
+            if (selectedSheep) {
+                attemptMoveActiveSheepToTargetCoords(r, c);
+            }
+        }
+
+        function attemptMoveActiveSheepToTargetCoords(tr, tc) {
+            // 🛠️ MOVEMENT MATH OVERHAUL: Evaluate true horizontal and vertical row jumps independently
+            let rowDistDelta = Math.abs(tr - selectedSheep.r);
+            let colDistDelta = Math.abs(tc - selectedSheep.c);
+            
+            // Allow actions up to 2 spaces maximum (e.g. 1 block or 2 blocks cleanly)[cite: 2]
+            let isWithinLeapRange = (rowDistDelta <= 2 && colDistDelta <= 2 && (rowDistDelta > 0 || colDistDelta > 0));
+
+            if (isWithinLeapRange && pastureMatrix[tr][tc] === 0) {
+                let activeMovingSheepColorId = pastureMatrix[selectedSheep.r][selectedSheep.c];
+                
+                // Commit coordinates transition
+                pastureMatrix[selectedSheep.r][selectedSheep.c] = 0;
+                pastureMatrix[tr][tc] = activeMovingSheepColorId;
+
+                let finalTargetR = tr;
+                let finalTargetC = tc;
+                selectedSheep = null; 
+
+                evaluateBarnFilteringIntersectionCheck(finalTargetR, finalTargetC, activeMovingSheepColorId);
+
+                if (!isWolfAttackActive && !isStandardDogRunning) {
+                    processSmartPastureScurryAI(finalTargetR, finalTargetC);
+                }
+
+                drawPastureStateMatrixToDOM();
+                
+                setTimeout(evaluateCampaignSectorsVictoryConditions, 50);
+            } else {
+                triggerTickerAlert("INVALID RUN CELL: Target out of range or blocked!", "#ef4444", "#ff7373");
+            }
+        }
+
+        function spinUpProceduralHerdingLevel() {
+            gameState = 'PLAYING';
+            pastureMatrix = Array.from({ length: DIM }, () => Array.from({ length: DIM }, () => 0));
+            selectedSheep = null;
+
+            isWolfAttackActive = false;
+            dogWolfRepelSecondsLeft = 0;
+            dogWolfAttackUsesRemaining = 3;
+            gridDOM.classList.remove('night-mode');
+            
+            clearInterval(wolfStrikeTimerIntervalTicker);
+            deactivateStandardDogAsset();
+
+            dogWhistleBtn.style.display = 'block';
+            dogWhistleBtn.innerText = "🔊 CALL SHEEPDOG (-20 PTS)";
+            dogWhistleBtn.className = 'action-btn';
+
+            daylightSecondsLeft = Math.max(60, 95 - (activeLevel * 5)); 
+            timerTxt.innerText = `${daylightSecondsLeft}s`;
+            dogUsesTxt.innerText = "3 / 3";
+
+            let sheepCountPerColorGroup = 1 + activeLevel; 
+
+            colorKeysList.forEach((color, indexId) => {
+                let numericValueId = indexId + 1;
+                let unitsDeployed = 0;
+
+                while (unitsDeployed < sheepCountPerColorGroup) {
+                    let rr = Math.floor(Math.random() * DIM);
+                    let rc = Math.floor(Math.random() * DIM);
+                    
+                    if (!barnAnchorsMap[`${rr},${rc}`] && pastureMatrix[rr][rc] === 0) {
+                        pastureMatrix[rr][rc] = numericValueId;
+                        unitsDeployed++;
+                    }
+                }
+            });
+
+            triggerTickerAlert(`SECTOR TIER ${activeLevel} STABILIZED`, "#334155", "#38bdf8");
+            scoreTxt.innerText = currentScore;
+            
+            drawPastureStateMatrixToDOM();
+
+            if (mainDaylightClockIntervalTicker) clearInterval(mainDaylightClockIntervalTicker);
+            mainDaylightClockIntervalTicker = setInterval(processDaylightClockTick, 1000);
+        }
+
+        function processDaylightClockTick() {
+            if (gameState !== 'PLAYING') return;
+
+            if (!isWolfAttackActive) {
+                daylightSecondsLeft--;
+                timerTxt.innerText = `${daylightSecondsLeft}s`;
+
+                if (daylightSecondsLeft <= 0) {
+                    initiateWolfAttackSequence();
+                }
+            } else {
+                if (dogWolfRepelSecondsLeft > 0) {
+                    dogWolfRepelSecondsLeft--;
+                    timerTxt.innerText = `REPEL: ${dogWolfRepelSecondsLeft}s`;
+
+                    if (dogWolfRepelSecondsLeft <= 0) {
+                        triggerTickerAlert("WOLF ATTACK OVERRIDE: PREDATOR RETURNED!", "#ef4444", "#ef4444");
+                        gridDOM.classList.add('night-mode');
+                    }
+                }
+            }
+        }
+
+        function initiateWolfAttackSequence() {
+            isWolfAttackActive = true;
+            gridDOM.classList.add('night-mode');
+            timerTxt.innerText = "WOLF ACTIVE";
+            triggerTickerAlert("ALERT: NIGHT FALLS! WOLF DETECTED!", "#ef4444", "#ff8888");
+
+            deactivateStandardDogAsset();
+
+            let strikePace = Math.max(1800, 4500 - (activeLevel * 400));
+            wolfStrikeTimerIntervalTicker = setInterval(executeWolfSlaughterStrikeTick, strikePace);
+        }
+
+        function executeWolfSlaughterStrikeTick() {
+            if (gameState !== 'PLAYING') return;
+            if (dogWolfRepelSecondsLeft > 0) return;
+
+            let visibleSheepList = [];
+            for (let r = 0; r < DIM; r++) {
+                for (let c = 0; c < DIM; c++) {
+                    if (pastureMatrix[r][c] > 0 && !barnAnchorsMap[`${r},${c}`]) {
+                        visibleSheepList.push({ r: r, c: c });
+                    }
+                }
+            }
+
+            if (visibleSheepList.length > 0) {
+                let selectedVictim = visibleSheepList[Math.floor(Math.random() * visibleSheepList.length)];
+                
+                const cellTargetNode = document.getElementById(`cell-${selectedVictim.r}-${selectedVictim.c}`);
+                const wolfFX = document.createElement('div');
+                wolfFX.className = 'wolf-unit';
+                wolfFX.innerText = '🐺';
+                cellTargetNode.appendChild(wolfFX);
+
+                pastureMatrix[selectedVictim.r][selectedVictim.c] = 0;
+                selectedSheep = null;
+
+                triggerTickerAlert("HULL BREACH: WOLF KILLED A SHEEP!", "#ef4444", "#ff3333");
+
+                setTimeout(() => {
+                    if(wolfFX) wolfFX.remove();
+                    drawPastureStateMatrixToDOM();
+                    evaluatePastureWipeDefeatCheck();
+                }, 800);
+            } else {
+                evaluatePastureWipeDefeatCheck();
+            }
+        }
+
+        function processSmartPastureScurryAI(movedSheepR, movedSheepC) {
+            let pendingScurryShiftsList = [];
+            for (let r = 0; r < DIM; r++) {
+                for (let c = 0; c < DIM; c++) {
+                    if (pastureMatrix[r][c] > 0 && !barnAnchorsMap[`${r},${c}`]) {
+                        pendingScurryShiftsList.push({ fr: r, fc: c, typeId: pastureMatrix[r][c] });
+                    }
+                }
+            }
+            pendingScurryShiftsList.sort(() => Math.random() - 0.5);
+
+            pendingScurryShiftsList.forEach(sheep => {
+                if (pastureMatrix[sheep.fr][sheep.fc] !== sheep.typeId) return;
+
+                let directions = [
+                    {r: -1, c: 0}, {r: 1, c: 0}, {r: 0, c: -1}, {r: 0, c: 1}
+                ];
+                
+                directions.sort((a, b) => {
+                    let distA = Math.abs((sheep.fr + a.r) - movedSheepR) + Math.abs((sheep.fc + a.c) - movedSheepC);
+                    let distB = Math.abs((sheep.fr + b.r) - movedSheepR) + Math.abs((sheep.fc + b.c) - movedSheepC);
+                    return distB - distA; 
+                });
+
+                for (let i = 0; i < directions.length; i++) {
+                    let targetR = sheep.fr + directions[i].r;
+                    let targetC = sheep.fc + directions[i].c;
+
+                    if (targetR >= 0 && targetR < DIM && targetC >= 0 && targetC < DIM) {
+                        if (pastureMatrix[targetR][targetC] === 0 && !barnAnchorsMap[`${targetR},${targetC}`]) {
+                            pastureMatrix[sheep.fr][sheep.fc] = 0;
+                            pastureMatrix[targetR][targetC] = sheep.typeId;
+                            break;
+                        }
+                    }
+                }
+            });
+        }
+
+        function evaluateBarnFilteringIntersectionCheck(r, c, colorValueId) {
+            let coordKey = `${r},${c}`;
+            if (barnAnchorsMap[coordKey]) {
+                let targetBarnColorStringName = barnAnchorsMap[coordKey];
+                let sheepActualColorStringName = cellSlotColorId(colorValueId);
+
+                if (targetBarnColorStringName === sheepActualColorStringName) {
+                    currentScore += 15; 
+                    pastureMatrix[r][c] = 0; 
+                    scoreTxt.innerText = currentScore;
+                    triggerTickerAlert("SUCCESS: SHEEP FILTERED CORRECTLY!", "#22c55e", "#4ade80");
+                } else {
+                    currentScore = Math.max(0, currentScore - 10); 
+                    scoreTxt.innerText = currentScore;
+                    triggerTickerAlert("WARNING: INCORRECT BARN MATCH!", "#ef4444", "#f87171");
+                }
+            }
+        }
+
+        function evaluateCampaignSectorsVictoryConditions() {
+            if (gameState !== 'PLAYING') return;
+
+            let totalRemainingSheepInPlayCount = 0;
+            for (let r = 0; r < DIM; r++) {
+                for (let c = 0; c < DIM; c++) {
+                    if (pastureMatrix[r][c] > 0) totalRemainingSheepInPlayCount++;
+                }
+            }
+
+            if (totalRemainingSheepInPlayCount === 0) {
+                gameState = 'TRANSITION';
+                clearInterval(mainDaylightClockIntervalTicker);
+                clearInterval(wolfStrikeTimerIntervalTicker);
+                deactivateStandardDogAsset();
+                
+                triggerTickerAlert(`LEVEL TIER ${activeLevel} COMPLETE! ALL SHEEP SORTED!`, "#22c55e", "#4ade80");
+
+                const victoryOverlay = document.createElement('div');
+                victoryOverlay.id = 'menuOverlay';
+                victoryOverlay.innerHTML = `
+                    <h1 style="color:#22c55e; font-size:24px; margin-bottom:10px;">SECTOR SECURED</h1>
+                    <p style="font-size:12px; color:#fff; margin-bottom:5px; text-transform:uppercase;">Daylight Challenge Purged Successfully</p>
+                    <p style="font-size:14px; color:#38bdf8; font-weight:bold; margin-bottom:20px;">MOVING TO TIER SECTOR: ${activeLevel + 1}</p>
+                    <button id="nextLevelBtn">ENGAGE CURRENT RUN DATA</button>
+                `;
+                gridDOM.appendChild(victoryOverlay);
+
+                document.getElementById('nextLevelBtn').addEventListener('click', () => {
+                    victoryOverlay.remove();
+                    activeLevel++;
+                    spinUpProceduralHerdingLevel();
+                });
+            }
+        }
+
+        function evaluatePastureWipeDefeatCheck() {
+            let totalRemainingSheepInPlayCount = 0;
+            for (let r = 0; r < DIM; r++) {
+                for (let c = 0; c < DIM; c++) {
+                    if (pastureMatrix[r][c] > 0) totalRemainingSheepInPlayCount++;
+                }
+            }
+
+            if (totalRemainingSheepInPlayCount === 0 && isWolfAttackActive) {
+                gameState = 'ENDED';
+                clearInterval(mainDaylightClockIntervalTicker);
+                clearInterval(wolfStrikeTimerIntervalTicker);
+                deactivateStandardDogAsset();
+                
+                triggerTickerAlert("MISSION TERMINATED: FLOCK PURGED!", "#ef4444", "#ff3333");
+
+                const deadOverlay = document.createElement('div');
+                deadOverlay.id = 'menuOverlay';
+                deadOverlay.innerHTML = `
+                    <h1 style="color:#ef4444; font-size:26px; margin-bottom:10px;">FLOCK WIPED</h1>
+                    <p style="font-size:12px; color:#cbd5e1; margin-bottom:15px; text-transform:uppercase;">Wolf raid consumed flock at Tier ${activeLevel}</p>
+                    <button onclick="location.reload()" style="width:80%;">REBOOT SIM ENGINE</button>
+                `;
+                gridDOM.appendChild(deadOverlay);
+            }
+        }
+
+        dogWhistleBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (gameState !== 'PLAYING') return;
+
+            if (!isWolfAttackActive) {
+                if (isStandardDogRunning) return;
+                if (currentScore < 20) {
+                    alert("INSUFFICIENT FUNDS: Need 20 points for daytime helper dog!");
+                    return;
+                }
+                currentScore -= 20;
+                scoreTxt.innerText = currentScore;
+                activateStandardDaytimeDogAsset();
+            } else {
+                if (dogWolfAttackUsesRemaining <= 0) {
+                    alert("DEFENSE DEPLETED: Out of emergency wolf repel whistles!");
+                    return;
+                }
+                if (dogWolfRepelSecondsLeft > 0) {
+                    alert("DEFENSE ACTIVE: Dog is already guarding pasture parameters!");
+                    return;
+                }
+
+                dogWolfAttackUsesRemaining--;
+                dogUsesTxt.innerText = `${dogWolfAttackUsesRemaining} / 3`;
+
+                executeEmergencyWolfRepelWhistle();
+            }
+        });
+
+        function executeEmergencyWolfRepelWhistle() {
+            dogWolfRepelSecondsLeft = 60; 
+            timerTxt.innerText = "REPEL: 60s";
+            gridDOM.classList.remove('night-mode'); 
+
+            dogWhistleBtn.className = 'action-btn running';
+            dogWhistleBtn.innerText = `🐕 GUARDING (${dogWolfAttackUsesRemaining} LEFT)`;
+
+            triggerTickerAlert(`WHISTLE BLOWN: Dog drives Wolf back for 1 minute!`, "#22c55e", "#4ade80");
+
+            executeAutomatedSheepdogFilterPass();
+
+            setTimeout(() => {
+                if (isWolfAttackActive && gameState === 'PLAYING' && dogWolfRepelSecondsLeft <= 0) {
+                    dogWhistleBtn.className = 'action-btn';
+                    dogWhistleBtn.innerText = "🔊 CALL SHEEPDOG (-20 PTS)";
+                }
+            }, 60000);
+        }
+
+        function activateStandardDaytimeDogAsset() {
+            isStandardDogRunning = true;
+            let standardDogSecondsLeft = 30; 
+            dogWhistleBtn.className = 'action-btn running';
+            dogWhistleBtn.innerText = "🐕 HERDING LIVE...";
+
+            standardDogTimerIntervalTicker = setInterval(() => {
+                standardDogSecondsLeft--;
+                if (standardDogSecondsLeft <= 0) {
+                    deactivateStandardDogAsset();
+                } 
+            }, 1000);
+
+            standardDogAutomationTicker = setInterval(() => {
+                executeAutomatedSheepdogFilterPass();
+            }, 10000); 
+        }
+
+        function executeAutomatedSheepdogFilterPass() {
+            let sheepPool = [];
+            for (let r = 0; r < DIM; r++) {
+                for (let c = 0; c < DIM; c++) {
+                    if (pastureMatrix[r][c] > 0 && !barnAnchorsMap[`${r},${c}`]) {
+                        sheepPool.push({ r: r, c: c, val: pastureMatrix[r][c] });
+                    }
+                }
+            }
+
+            if (sheepPool.length > 0) {
+                let targetSheep = sheepPool[Math.floor(Math.random() * sheepPool.length)];
+                let actualColorName = cellSlotColorId(targetSheep.val);
+
+                pastureMatrix[targetSheep.r][targetSheep.c] = 0;
+
+                for (let key in barnAnchorsMap) {
+                    if (barnAnchorsMap[key] === actualColorName) {
+                        currentScore += 15;
+                        scoreTxt.innerText = currentScore;
+                        triggerTickerAlert(`DOG RESCUE: Automatically filtered ${actualColorName.toUpperCase()} sheep!`, "#4f46e5", "#c7d2fe");
+                        break;
+                    }
+                }
+
+                selectedSheep = null;
+                drawPastureStateMatrixToDOM();
+                
+                setTimeout(evaluateCampaignSectorsVictoryConditions, 50);
+            }
+        }
+
+        function deactivateStandardDogAsset() {
+            isStandardDogRunning = false;
+            if (!isWolfAttackActive) {
+                dogWhistleBtn.className = 'action-btn';
+                dogWhistleBtn.innerText = "🔊 CALL SHEEPDOG (-20 PTS)";
+            }
+            clearInterval(standardDogTimerIntervalTicker);
+            clearInterval(standardDogAutomationTicker);
+        }
+
+        document.getElementById('resetBtn').addEventListener('click', (e) => { 
+            e.preventDefault(); 
+            clearInterval(mainDaylightClockIntervalTicker);
+            clearInterval(wolfStrikeTimerIntervalTicker);
+            deactivateStandardDogAsset(); 
+            spinUpProceduralHerdingLevel(); 
+        });
+
+        document.getElementById('startBtn').addEventListener('click', (e) => {
+            e.preventDefault();
+            document.getElementById('menuOverlay').remove();
+            
+            buildPastureEmptySlotsDOM();
+            
+            currentScore = 40; 
+            activeLevel = 1;
+            
+            spinUpProceduralHerdingLevel();
+        });
+    </script>
+</body>
+</html>
